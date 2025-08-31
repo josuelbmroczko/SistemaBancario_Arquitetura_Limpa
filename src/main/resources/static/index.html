@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Bancário - Interface</title>
+    <!-- Incluindo Tailwind CSS para um design moderno -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Incluindo um ícone para a aba do navegador -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏦</text></svg>">
+    <style>
+        /* Estilo para um placeholder mais suave */
+        ::placeholder {
+            color: #9ca3af;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans antialiased">
+
+<!-- Container Principal -->
+<div class="container mx-auto p-4 sm:p-6 md:p-8 max-w-4xl">
+
+    <!-- Cabeçalho -->
+    <header class="mb-8 text-center">
+        <h1 class="text-4xl font-bold text-gray-800">🏦 Meu Banco Digital</h1>
+        <p class="text-gray-600 mt-2">Uma interface simples para gerenciar suas contas.</p>
+    </header>
+
+    <main class="grid grid-cols-1 md:grid-cols-2 gap-8">
+
+        <!-- Seção para Criar Conta -->
+        <div class="bg-white p-6 rounded-lg shadow-md">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4 border-b pb-3">Criar Nova Conta</h2>
+
+            <!-- Formulário de Criação -->
+            <form id="form-criar-conta" class="space-y-4">
+                <div>
+                    <label for="nomeTitular" class="block text-sm font-medium text-gray-700">Nome do Titular</label>
+                    <input type="text" id="nomeTitular" name="nomeTitular" required placeholder="Ex: João da Silva"
+                           class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                </div>
+
+                <div>
+                    <label for="saldoInicial" class="block text-sm font-medium text-gray-700">Depósito Inicial (R$)</label>
+                    <input type="number" id="saldoInicial" name="saldoInicial" required min="0" step="0.01" placeholder="Ex: 100.00"
+                           class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                </div>
+
+                <button type="submit" id="submit-button"
+                        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-200">
+                    <span id="button-text">Criar Conta</span>
+                    <!-- Spinner de carregamento (oculto por padrão) -->
+                    <svg id="loading-spinner" class="animate-spin -ml-1 mr-3 h-5 w-5 text-white hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </button>
+            </form>
+
+            <!-- Área de Notificações -->
+            <div id="notification-area" class="mt-4"></div>
+        </div>
+
+        <!-- Seção para Listar Contas Criadas -->
+        <div class="bg-white p-6 rounded-lg shadow-md">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4 border-b pb-3">Contas Criadas na Sessão</h2>
+            <div id="lista-contas" class="space-y-3">
+                <p id="mensagem-inicial" class="text-gray-500 text-center py-4">Nenhuma conta foi criada ainda.</p>
+                <!-- Cards de contas serão inseridos aqui via JavaScript -->
+            </div>
+        </div>
+
+    </main>
+</div>
+
+<script>
+    // --- CONFIGURAÇÃO ---
+    // Altere esta URL se o seu backend estiver rodando em uma porta diferente
+    const API_BASE_URL = 'http://localhost:8080';
+
+    // --- ELEMENTOS DO DOM ---
+    const form = document.getElementById('form-criar-conta');
+    const submitButton = document.getElementById('submit-button');
+    const buttonText = document.getElementById('button-text');
+    const loadingSpinner = document.getElementById('loading-spinner');
+    const notificationArea = document.getElementById('notification-area');
+    const listaContas = document.getElementById('lista-contas');
+    const mensagemInicial = document.getElementById('mensagem-inicial');
+
+    // --- MANIPULADOR DE EVENTOS ---
+    form.addEventListener('submit', async function(event) {
+        event.preventDefault(); // Impede o envio padrão do formulário
+
+        // Pega os valores do formulário
+        const nomeTitular = document.getElementById('nomeTitular').value;
+        const saldoInicial = document.getElementById('saldoInicial').value;
+
+        // Prepara os dados para envio
+        const requestData = {
+            nomeTitular: nomeTitular,
+            saldoInicial: parseFloat(saldoInicial)
+        };
+
+        // Validação simples
+        if (!nomeTitular.trim() || saldoInicial === '' || parseFloat(saldoInicial) < 0) {
+            mostrarNotificacao('Por favor, preencha todos os campos corretamente.', 'error');
+            return;
+        }
+
+        // Ativa o estado de carregamento
+        setLoading(true);
+
+        try {
+            // Faz a requisição POST para a API
+            const response = await fetch(`${API_BASE_URL}/contas`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(requestData),
+            });
+
+            const data = await response.json();
+
+            if (response.status === 201) { // 201 Created
+                mostrarNotificacao('Conta criada com sucesso!', 'success');
+                adicionarContaNaLista(data);
+                form.reset(); // Limpa o formulário
+            } else {
+                // Tenta exibir uma mensagem de erro vinda do backend, se houver
+                const errorMessage = data.message || `Erro ${response.status}: Não foi possível criar a conta.`;
+                mostrarNotificacao(errorMessage, 'error');
+            }
+
+        } catch (error) {
+            console.error('Erro na requisição:', error);
+            mostrarNotificacao('Não foi possível conectar ao servidor. Verifique se o backend está rodando.', 'error');
+        } finally {
+            // Desativa o estado de carregamento
+            setLoading(false);
+        }
+    });
+
+    // --- FUNÇÕES AUXILIARES ---
+
+    /**
+     * Adiciona o card de uma nova conta na lista da interface.
+     * @param {object} conta - O objeto da conta retornado pela API.
+     */
+    function adicionarContaNaLista(conta) {
+        // Remove a mensagem inicial se ela existir
+        if (mensagemInicial) {
+            mensagemInicial.remove();
+        }
+
+        const card = document.createElement('div');
+        card.className = 'p-4 border rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors';
+
+        // Formata o saldo para o padrão brasileiro (BRL)
+        const saldoFormatado = new Intl.NumberFormat('pt-BR', {
+            style: 'currency',
+            currency: 'BRL'
+        }).format(conta.saldo);
+
+        card.innerHTML = `
+            <p class="font-semibold text-gray-800">${conta.nomeTitular}</p>
+            <p class="text-sm text-gray-600">ID: <span class="font-mono">${conta.id}</span></p>
+            <p class="text-lg font-bold text-green-600 mt-2">${saldoFormatado}</p>
+        `;
+
+        listaContas.prepend(card); // Adiciona no início da lista
+    }
+
+    /**
+     * Exibe uma notificação para o usuário.
+     * @param {string} message - A mensagem a ser exibida.
+     * @param {'success' | 'error'} type - O tipo de notificação.
+     */
+    function mostrarNotificacao(message, type) {
+        const notification = document.createElement('div');
+        const bgColor = type === 'success' ? 'bg-green-100 border-green-400 text-green-700' : 'bg-red-100 border-red-400 text-red-700';
+
+        notification.className = `border px-4 py-3 rounded-md relative ${bgColor}`;
+        notification.setAttribute('role', 'alert');
+        notification.innerHTML = `<span class="block sm:inline">${message}</span>`;
+
+        notificationArea.innerHTML = ''; // Limpa notificações anteriores
+        notificationArea.appendChild(notification);
+
+        // Remove a notificação após 5 segundos
+        setTimeout(() => {
+            notification.remove();
+        }, 5000);
+    }
+
+    /**
+     * Controla o estado de carregamento do botão de submit.
+     * @param {boolean} isLoading - True para ativar, false para desativar.
+     */
+    function setLoading(isLoading) {
+        if (isLoading) {
+            submitButton.disabled = true;
+            buttonText.classList.add('hidden');
+            loadingSpinner.classList.remove('hidden');
+        } else {
+            submitButton.disabled = false;
+            buttonText.classList.remove('hidden');
+            loadingSpinner.classList.add('hidden');
+        }
+    }
+</script>
+
+</body>
+</html>
